@@ -1,0 +1,6 @@
+.env
+*.png
+*.dxf
+geometry.json
+geometry_raw.txt
+__pycache__/
