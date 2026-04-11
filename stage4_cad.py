@@ -6,7 +6,7 @@ from ezdxf import colors
 import json
 import math
 
-# -- CONFIG --
+# Configuration
 INPUT_JSON = "geometry_calibrated.json"
 OUTPUT_DXF = "output.dxf"
 
@@ -16,7 +16,7 @@ def create_dxf(geometry):
     doc = ezdxf.new(dxfversion="R2010")
     msp = doc.modelspace()
 
-    # -- LAYERS --
+    # Layers
     doc.layers.add("WALLS",   color=colors.WHITE)
     doc.layers.add("DOORS",   color=colors.CYAN)
     doc.layers.add("WINDOWS", color=colors.YELLOW)
@@ -27,9 +27,9 @@ def create_dxf(geometry):
     windows_added = 0
     labels_added  = 0
 
-    # -- WALLS --
+    # Walls (image Y down, DXF Y up)
     for wall in geometry.get("walls", []):
-        x1, y1 = wall["x1"], -wall["y1"]  # flip Y axis (DXF Y goes up, image Y goes down)
+        x1, y1 = wall["x1"], -wall["y1"]
         x2, y2 = wall["x2"], -wall["y2"]
         msp.add_line(
             start=(x1, y1),
@@ -38,21 +38,18 @@ def create_dxf(geometry):
         )
         walls_added += 1
 
-    # -- DOORS --
-    # Draw door as a line (opening) + arc (swing radius)
+    # Doors: opening segment plus 90° swing arc
     for door in geometry.get("doors", []):
         x, y   = door["x"], -door["y"]
-        width  = door.get("width", 90)  # default 90cm if missing
+        width  = door.get("width", 90)  # cm; default if omitted
         radius = width
 
-        # Door opening line
         msp.add_line(
             start=(x, y),
             end=(x + width, y),
             dxfattribs={"layer": "DOORS", "lineweight": 25}
         )
 
-        # Door swing arc
         msp.add_arc(
             center=(x, y),
             radius=radius,
@@ -62,25 +59,23 @@ def create_dxf(geometry):
         )
         doors_added += 1
 
-    # -- WINDOWS --
+    # Windows: span plus end ticks
     for window in geometry.get("windows", []):
         x1, y1 = window["x1"], -window["y1"]
         x2, y2 = window["x2"], -window["y2"]
 
-        # Window line
         msp.add_line(
             start=(x1, y1),
             end=(x2, y2),
             dxfattribs={"layer": "WINDOWS", "lineweight": 25}
         )
 
-        # Small perpendicular tick marks at each end to indicate window
         dx = x2 - x1
         dy = y2 - y1
         length = math.sqrt(dx*dx + dy*dy)
         if length > 0:
-            tick = 15  # tick length in cm
-            nx = -dy / length * tick  # perpendicular direction
+            tick = 15  # cm
+            nx = -dy / length * tick
             ny =  dx / length * tick
 
             msp.add_line(
@@ -95,16 +90,16 @@ def create_dxf(geometry):
             )
         windows_added += 1
 
-    # -- ROOM LABELS --
+    # Room labels
     for room in geometry.get("rooms", []):
         x, y = room["cx"], -room["cy"]
         msp.add_text(
             room["name"],
             dxfattribs={
                 "layer": "LABELS",
-                "height": 20,  # text height in cm
+                "height": 20,  # cm
                 "insert": (x, y),
-                "halign": 1,   # center aligned
+                "halign": 1,  # center
                 "valign": 0
             }
         )

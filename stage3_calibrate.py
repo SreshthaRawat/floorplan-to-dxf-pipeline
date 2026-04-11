@@ -5,11 +5,11 @@ import json
 import math
 import cv2
 
-# -- CONFIG --
+# Configuration
 INPUT_JSON = "geometry.json"
 INPUT_IMAGE = "floorplan.png"
 OUTPUT_JSON = "geometry_calibrated.json"
-REAL_WIDTH_CM = 1000        # known real-world width from 10m scale bar
+REAL_WIDTH_CM = 1000  # reference width from plan scale (e.g. 10 m bar)
 GRID_SNAP_CM = 5
 
 def snap_to_grid(value, grid=GRID_SNAP_CM):
@@ -34,7 +34,7 @@ def normalize_wall(wall):
 def calibrate():
     print("-- Stage 3: Coordinate Calibration --")
 
-    # Step 1 -- get real image dimensions
+    # Source image size (pixels).
     img = cv2.imread(INPUT_IMAGE)
     img_h, img_w = img.shape[:2]
     print(f"Image dimensions: {img_w}x{img_h}px")
@@ -42,7 +42,7 @@ def calibrate():
     with open(INPUT_JSON, "r") as f:
         geometry = json.load(f)
 
-    # Step 2 -- find actual bounding box of all extracted geometry
+    # Bounding box of wall endpoints in pixel space.
     all_x = []
     all_y = []
     for wall in geometry.get("walls", []):
@@ -63,29 +63,22 @@ def calibrate():
     print(f"Geometry size:    {geo_w:.0f}x{geo_h:.0f}px")
     print(f"Image size:       {img_w}x{img_h}px")
 
-    # Check if coords fall outside image bounds
     if geo_max_x > img_w or geo_max_y > img_h:
         print(f"WARNING: Geometry exceeds image bounds -- rescaling to fit")
 
-    # Step 3 -- compute scale using real width
-    # Map geometry width → real world width
-    # Preserve aspect ratio from the ACTUAL IMAGE, not the geometry bbox
+    # Scale: geometry width maps to REAL_WIDTH_CM. Height follows image aspect ratio (not bbox).
     pixels_per_cm = geo_w / REAL_WIDTH_CM
 
-    # Compute real-world height using IMAGE aspect ratio
     real_height_cm = (img_h / img_w) * REAL_WIDTH_CM
     print(f"Real dimensions:  {REAL_WIDTH_CM}cm x {real_height_cm:.0f}cm")
     print(f"Scale:            {pixels_per_cm:.4f} px/cm")
 
     def remap_x(px):
-        # Shift by geo offset then scale
         return snap_to_grid((px - geo_min_x) / pixels_per_cm)
 
     def remap_y(px):
-        # Remap Y using image aspect ratio to correct vertical stretch
-        normalized = (px - geo_min_y) / geo_h          # 0..1
-        real_y = normalized * real_height_cm            # map to real height
-        return snap_to_grid(real_y)
+        t = (px - geo_min_y) / geo_h
+        return snap_to_grid(t * real_height_cm)
 
     calibrated = {
         "rooms": [],
@@ -103,7 +96,7 @@ def calibrate():
         }
     }
 
-    # Convert rooms
+    # Rooms
     for room in geometry.get("rooms", []):
         calibrated["rooms"].append({
             "name": room["name"],
@@ -112,7 +105,7 @@ def calibrate():
         })
     print(f"Converted {len(calibrated['rooms'])} rooms")
 
-    # Convert walls
+    # Walls
     skipped = 0
     for wall in geometry.get("walls", []):
         w = {
@@ -131,7 +124,7 @@ def calibrate():
         calibrated["walls"].append(w)
     print(f"Converted {len(calibrated['walls'])} walls ({skipped} skipped)")
 
-    # Convert doors
+    # Doors
     for door in geometry.get("doors", []):
         calibrated["doors"].append({
             "x": remap_x(door["x"]),
@@ -140,7 +133,7 @@ def calibrate():
         })
     print(f"Converted {len(calibrated['doors'])} doors")
 
-    # Convert windows
+    # Windows
     for window in geometry.get("windows", []):
         calibrated["windows"].append({
             "x1": remap_x(window["x1"]),

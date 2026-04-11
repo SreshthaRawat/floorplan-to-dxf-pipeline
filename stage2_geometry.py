@@ -6,7 +6,7 @@ from google.genai import types
 import json
 import os
 
-# -- CONFIG --
+# Configuration
 INPUT_IMAGE = "floorplan.png"
 OUTPUT_JSON = "geometry.json"
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
@@ -81,9 +81,8 @@ Instructions:
     raw = response.text
     print(f"\nRaw response:\n{raw}\n")
 
-    # Strip markdown code fences if present
     cleaned_raw = raw.strip()
-    if cleaned_raw.startswith("```"):
+    if cleaned_raw.startswith("```"):  # optional ``` / ```json wrapper
         cleaned_raw = cleaned_raw.split("\n", 1)[1]
         cleaned_raw = cleaned_raw.rsplit("```", 1)[0]
 

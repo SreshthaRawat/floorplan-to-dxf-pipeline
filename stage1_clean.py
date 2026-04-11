@@ -1,11 +1,10 @@
 import cv2
 import numpy as np
 
-# ── CONFIG parameters ──────────────────────────────────────────────────────────────────
-INPUT_IMAGE = "floorplan.png"   # input image path
+# Configuration
+INPUT_IMAGE = "floorplan.png"
 OUTPUT_IMAGE = "cleaned.png"
-TARGET_DPI = 150                # embedded in output metadata
-# ────────────────────────────────────────────────────────────────────────────
+TARGET_DPI = 150  # written into output metadata
 
 def load_image(path):
     img = cv2.imread(path)
@@ -18,55 +17,46 @@ def to_grayscale(img):
     return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
 def boost_contrast(gray):
-    # Adaptive threshold - handles uneven lighting across the image
-    # Each region of the image gets its own black/white threshold
+    # Local adaptive threshold (Gaussian window) for uneven illumination.
     binary = cv2.adaptiveThreshold(
         gray,
         255,
         cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
         cv2.THRESH_BINARY,
-        blockSize=15,   # size of neighbourhood area
-        C=10            # constant subtracted from mean - higher = more aggressive
+        blockSize=15,  # window size (odd, pixels)
+        C=10            # offset subtracted from local mean
     )
     return binary
 
 def remove_noise(binary):
-    # Invert so walls are white (contour detection works on white objects)
+    # Walls as foreground (white) for connected-components labeling.
     inverted = cv2.bitwise_not(binary)
-    
-    # Find all connected components (blobs)
+
     num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(inverted, connectivity=8)
-    
-    # Create clean output
+
     result = np.zeros_like(inverted)
     
     img_area = binary.shape[0] * binary.shape[1]
     
-    for i in range(1, num_labels):  # skip label 0 = background
+    for i in range(1, num_labels):  # 0 = background
         area = stats[i, cv2.CC_STAT_AREA]
         w = stats[i, cv2.CC_STAT_WIDTH]
         h = stats[i, cv2.CC_STAT_HEIGHT]
-        aspect = max(w, h) / (min(w, h) + 1)  # how elongated is this blob
-        
-        # Keep blobs that look like walls:
-        # - Long and thin (high aspect ratio) = wall segment
-        # - Or large area = exterior wall / room boundary
-        # - Remove small compact blobs = furniture, fixtures, noise
-        
-        is_large = area > img_area * 0.001       # bigger than 0.1% of image
-        is_elongated = aspect > 3                 # at least 3:1 ratio
-        is_tiny = area < 50                       # definitely noise
+        aspect = max(w, h) / (min(w, h) + 1)
+
+        # Retain elongated or large components (wall-like); drop small blobs.
+        is_large = area > img_area * 0.001
+        is_elongated = aspect > 3
+        is_tiny = area < 50
         
         if is_tiny:
             continue
         if is_large or is_elongated:
             result[labels == i] = 255
     
-    # Re-invert back to black walls on white
     cleaned = cv2.bitwise_not(result)
-    
-    # Light kernel just for smoothing edges
-    kernel = np.ones((2, 2), np.uint8)
+
+    kernel = np.ones((2, 2), np.uint8)  # light open to smooth edges
     cleaned = cv2.morphologyEx(cleaned, cv2.MORPH_OPEN, kernel)
     
     return cleaned
@@ -83,7 +73,7 @@ def deskew(binary):
     for line in lines:
         x1, y1, x2, y2 = line[0]
         angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
-        if abs(angle) < 45:  # only near-horizontal lines
+        if abs(angle) < 45:  # near-horizontal
             angles.append(angle)
 
     if not angles:
