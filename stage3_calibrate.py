@@ -66,19 +66,19 @@ def calibrate():
     if geo_max_x > img_w or geo_max_y > img_h:
         print(f"WARNING: Geometry exceeds image bounds -- rescaling to fit")
 
-    # Scale: geometry width maps to REAL_WIDTH_CM. Height follows image aspect ratio (not bbox).
-    pixels_per_cm = geo_w / REAL_WIDTH_CM
-
+    # Map pixel coordinates through full image size so DXF aspect ratio matches the raster
+    # (bbox-based Y scaling distorted layouts when walls did not span the full image height).
+    pixels_per_cm = img_w / REAL_WIDTH_CM
     real_height_cm = (img_h / img_w) * REAL_WIDTH_CM
     print(f"Real dimensions:  {REAL_WIDTH_CM}cm x {real_height_cm:.0f}cm")
+    print(f"Calibration:      image-relative (full {img_w}x{img_h}px -> cm)")
     print(f"Scale:            {pixels_per_cm:.4f} px/cm")
 
     def remap_x(px):
-        return snap_to_grid((px - geo_min_x) / pixels_per_cm)
+        return snap_to_grid((px / img_w) * REAL_WIDTH_CM)
 
     def remap_y(px):
-        t = (px - geo_min_y) / geo_h
-        return snap_to_grid(t * real_height_cm)
+        return snap_to_grid((px / img_h) * real_height_cm)
 
     calibrated = {
         "rooms": [],
@@ -86,6 +86,7 @@ def calibrate():
         "doors": [],
         "windows": [],
         "meta": {
+            "calibration": "image_pixels",
             "pixels_per_cm": pixels_per_cm,
             "grid_snap_cm": GRID_SNAP_CM,
             "units": "centimetres",

@@ -26,8 +26,8 @@ def extract_geometry(image_path):
 
     prompt = """You are analyzing an architectural floor plan image.
 
-IMPORTANT: This image is wider than it is tall. The apartment is rectangular in shape, 
-significantly wider horizontally than vertically. Preserve this aspect ratio accurately 
+IMPORTANT: This image is wider than it is tall. The apartment is rectangular in shape,
+significantly wider horizontally than vertically. Preserve this aspect ratio accurately
 in all coordinates you return.
 
 Your task is to extract all structural geometry from this floor plan.
@@ -48,14 +48,28 @@ Return ONLY a valid JSON object with this exact structure:
   ]
 }
 
+Image / exterior bounds:
+- The image is 1030px wide x 780px tall
+- Exterior walls run from approximately x=30 to x=1000, y=30 to y=750
+- Keep all rooms and wall segments inside this exterior boundary; do not place geometry outside it
+
+Layout and consistency:
+- Trace every wall segment individually, including short walls between rooms
+- Every room must be fully enclosed — verify each room has walls on all 4 sides
+- The balcony is in the TOP-LEFT corner only — it does NOT span most of the plan width; it only shares part of the top edge with the main volume (narrow footprint)
+- Bedroom 2 is in the BOTTOM-LEFT corner, fully enclosed and connected to the foyer wall on its right side
+- Open Kitchen and Foyer / circulation (or the areas labeled similarly) must be separate rooms, each with its own closed wall loop — include the full wall along the boundary between kitchen and foyer with no gap
+- Do not place any room or wall outside the exterior boundary box
+- Short connector walls between rooms (like between foyer and bathroom) must be included
+- Wall coordinates must be consistent — if two rooms share a wall, both sides must use the same coordinates for that wall
+- Work in this order: (1) trace the exterior outline as a closed chain of wall segments around the full apartment, (2) then add all interior partition walls
+
 Instructions:
 - Identify every room and estimate its center pixel coordinate
-- Identify every wall segment with start and end pixel coordinates  
+- Identify every wall segment with start and end pixel coordinates
 - Identify every door opening with its center position and approximate width in pixels
 - Identify every window with start and end pixel coordinates along the wall
 - All coordinates are pixel positions relative to the top-left of the image
-- The image dimensions are approximately 1030px wide x 780px tall — use the full range
-- Exterior walls should span close to the full image width and height
 - Be as precise as possible when estimating coordinates
 - Return ONLY the JSON, no explanation, no markdown, no backticks"""
 
